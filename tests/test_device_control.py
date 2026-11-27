@@ -7,6 +7,37 @@ from actions import android_control as android
 
 
 class AndroidTests(unittest.TestCase):
+    def test_contact_exact_match_priority_and_deduplication(self):
+        output = "Row: 0 contact_id=1, data1=2025550100, display_name=Mom\nRow: 1 contact_id=1, data1=2025550100, display_name=Mom\nRow: 2 contact_id=2, data1=2025550101, display_name=Mom Office"
+        with patch.object(android, "_run", return_value=output):
+            rows = android.find_contacts("mom", "one")
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(rows[0]["number"], "2025550100")
+
+    def test_unique_contact_call_resolves_number(self):
+        with patch.object(android, "_device", return_value="one"), patch.object(android, "find_contacts", return_value=[{"name": "Mom", "number": "2025550100"}]), patch.object(android, "_run", return_value="Status: ok") as run:
+            android.android_control({"action": "call", "contact_name": "Mom"})
+            self.assertEqual(shlex.split(run.call_args.args[0][1])[-1], "tel:2025550100")
+
+    def test_ambiguous_or_missing_contact_never_calls(self):
+        for matches in [[], [{"name": "Sam", "number": "2025550100"}, {"name": "Sam", "number": "2025550101"}]]:
+            with patch.object(android, "_device", return_value="one"), patch.object(android, "find_contacts", return_value=matches), patch.object(android, "_run") as run:
+                answer = android.android_control({"action": "call", "contact_name": "Sam"})
+                self.assertIn("no call was placed", answer)
+                run.assert_not_called()
+
+    def test_contact_permission_error_never_calls(self):
+        with patch.object(android, "_device", return_value="one"), patch.object(android, "_run", return_value="java.lang.SecurityException: Permission Denial") as run:
+            with self.assertRaises(RuntimeError):
+                android.android_control({"action": "call", "contact_name": "Mom"})
+            self.assertEqual(run.call_count, 1)
+
+    def test_contact_search_escapes_name(self):
+        with patch.object(android, "_run", return_value="No result found.") as run:
+            self.assertEqual(android.find_contacts("O'Brien; $(reboot)", "one"), [])
+            command = shlex.split(run.call_args.args[0][1])
+            self.assertIn("O%27Brien%3B%20%24%28reboot%29", command[3])
+
     def setUp(self):
         patcher = patch.object(android, "_wireless_config", return_value=None)
         patcher.start()

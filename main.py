@@ -154,7 +154,7 @@ TOOL_DECLARATIONS = [
             "properties": {
                 "action": {
                     "type": "STRING",
-                    "description": "devices | read_screen | tap | swipe | type | press | open_app | list_apps | dial | call | end_call | connect_wireless | disconnect_wireless"
+                    "description": "devices | read_screen | tap | swipe | type | press | open_app | list_apps | find_contacts | dial | call | end_call | connect_wireless | disconnect_wireless"
                 },
                 "serial": {
                     "type": "STRING",
@@ -192,7 +192,8 @@ TOOL_DECLARATIONS = [
                     "type": "STRING",
                     "description": "Android package name; use list_apps to discover"
                 },
-                "number": {"type": "STRING", "description": "Phone number for dial/call. Only call when the user explicitly requests this recipient; never infer a number."}
+                "number": {"type": "STRING", "description": "Explicit phone number or selected contact number. Omit when contact_name is given."},
+                "contact_name": {"type": "STRING", "description": "Saved phone contact name. For call/dial, resolves and calls a unique match directly. For find_contacts, searches matching contacts. Use this instead of asking for a number when user names a person."}
             },
             "required": [
                 "action"

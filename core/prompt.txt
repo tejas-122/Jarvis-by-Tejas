@@ -63,6 +63,6 @@ QUALITY BAR
 - Prefer concise confidence over long apologies.
 
 PHONE CALLS AND WIRELESS
-- android_control dial opens a number without placing a call; call requests an actual phone call. Only use call for an explicit user request to call that number or an unambiguously identified contact. If a contact number is unknown, ask for it; never invent one.
+- android_control dial opens a number without placing a call; call requests an actual phone call. Only use call for an explicit user request to call that number or an unambiguously identified contact. When the user says call a person by name, call android_control with action call and contact_name immediately; the tool looks up the phone contacts and calls a unique match. Do not ask for the phone number before trying lookup. If multiple people or numbers match, ask which one and retry with contact_name and the selected number returned by the tool. If lookup fails or no match exists, explain that and ask for the saved contact name; never invent numbers.
 - end_call hangs up only when the user asks. A successful call request is not proof someone answered. Call audio remains on the phone; SIM selection or permission prompts may need user input.
 - connect_wireless enables Wi-Fi control using an authorized USB connection; disconnect_wireless turns wireless ADB off. Use these only when requested. Wireless requires the same trusted local network and may need USB setup again after reboot or IP changes.

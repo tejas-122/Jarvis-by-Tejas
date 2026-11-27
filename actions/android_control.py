@@ -9,6 +9,8 @@ import shlex
 import shutil
 import subprocess
 import time
+import unicodedata
+from urllib.parse import quote
 
 BASE = Path(__file__).resolve().parent.parent
 WIRELESS_CONFIG = BASE / "config" / "android_wireless.json"
@@ -123,6 +125,43 @@ def _phone_number(value):
     return number
 
 
+def find_contacts(name, serial):
+    """Query only matching phone contacts; never persist the address book."""
+    if not isinstance(name, str) or not name.strip() or len(name) > 120 or any(ord(c) < 32 for c in name):
+        raise ValueError("Provide a contact name of 1–120 characters.")
+    uri = "content://com.android.contacts/data/phones/filter/" + quote(name.strip(), safe="")
+    uri += "?search_display_name=1&search_phone_number=0"
+    args = ["content", "query", "--uri", uri, "--projection", "contact_id:data1:display_name"]
+    try:
+        output = _run(["shell", shlex.join(args)], serial)
+    except RuntimeError as exc:
+        raise RuntimeError("Android contact lookup failed. Unlock the phone and check Contacts access; do not guess the number.") from exc
+    if any(marker in output.lower() for marker in ("exception", "permission denial", "error while", "error:")):
+        raise RuntimeError("Android blocked contact lookup. Unlock the phone and use its Contacts app to find the recipient.")
+    contacts, seen = [], set()
+    for line in output.splitlines():
+        if not line.startswith("Row:"):
+            continue
+        match = re.fullmatch(r"Row: \d+ contact_id=(\d+), data1=(.*?), display_name=(.*)", line)
+        if not match:
+            raise RuntimeError("Could not safely parse Android contact results; no call was placed.")
+        contact_id, raw_number, display_name = match.groups()
+        try:
+            number = _phone_number(raw_number.replace("\u00a0", " ").replace(".", ""))
+        except ValueError:
+            raise RuntimeError("A matching contact has an unsupported phone-number format. Open Contacts to choose the number.")
+        key = (contact_id, number)
+        if key not in seen:
+            seen.add(key)
+            contacts.append({"name": display_name, "number": number, "contact_id": contact_id})
+    if not contacts and output.strip() and "No result found" not in output:
+        raise RuntimeError("Unexpected contact lookup response; no call was placed.")
+    def normalized(value):
+        return " ".join(unicodedata.normalize("NFKC", value).casefold().split())
+    exact = [c for c in contacts if normalized(c["name"]) == normalized(name)]
+    return exact or contacts
+
+
 def capture_android(serial=None):
     data = _run(["exec-out", "screencap", "-p"], _device(serial), binary=True)
     if not data.startswith(b"\x89PNG\r\n\x1a\n"):
@@ -141,7 +180,6 @@ def android_control(parameters, **kwargs):
     p = parameters or {}
     action = p.get("action", "devices")
     if action == "devices":
-        import json
         return json.dumps(devices())
     if action == "connect_wireless":
         return connect_wireless(p.get("serial"))
@@ -149,6 +187,8 @@ def android_control(parameters, **kwargs):
         from actions.screen_read import screen_read
         return screen_read({"target": "phone", "question": p.get("text", "Describe this screen."), "serial": p.get("serial")})
     serial = _device(p.get("serial"))
+    if action == "find_contacts":
+        return json.dumps({"matches": find_contacts(p.get("contact_name"), serial)}, ensure_ascii=False)
     if action == "disconnect_wireless":
         saved = _wireless_config()
         if not saved:
@@ -159,7 +199,18 @@ def android_control(parameters, **kwargs):
         WIRELESS_CONFIG.unlink(missing_ok=True)
         return "Wireless ADB disabled. Connect USB to control the phone again."
     if action in {"dial", "call"}:
-        number = _phone_number(p.get("number"))
+        if p.get("contact_name"):
+            matches = find_contacts(p["contact_name"], serial)
+            if p.get("number"):
+                selected_number = _phone_number(p["number"])
+                matches = [c for c in matches if c["number"] == selected_number]
+            if not matches:
+                return "No matching phone contact found. Ask for the saved contact name or use the phone Contacts app; no call was placed."
+            if len(matches) != 1:
+                return json.dumps({"status": "needs_selection", "message": "Multiple contacts or phone numbers match. Ask which one; no call was placed.", "matches": matches}, ensure_ascii=False)
+            number = matches[0]["number"]
+        else:
+            number = _phone_number(p.get("number"))
         intent = "android.intent.action.CALL" if action == "call" else "android.intent.action.DIAL"
         args = ["am", "start", "-W", "-a", intent, "-d", "tel:" + number]
     elif action == "end_call":
