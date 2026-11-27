@@ -125,12 +125,11 @@ def _phone_number(value):
     return number
 
 
-def find_contacts(name, serial):
-    """Query only matching phone contacts; never persist the address book."""
-    if not isinstance(name, str) or not name.strip() or len(name) > 120 or any(ord(c) < 32 for c in name):
-        raise ValueError("Provide a contact name of 1–120 characters.")
-    uri = "content://com.android.contacts/data/phones/filter/" + quote(name.strip(), safe="")
-    uri += "?search_display_name=1&search_phone_number=0"
+def _contact_name_key(value):
+    return "".join(unicodedata.normalize("NFKC", value).casefold().split())
+
+
+def _query_contacts(uri, serial, name_key=None):
     args = ["content", "query", "--uri", uri, "--projection", "contact_id:data1:display_name"]
     try:
         output = _run(["shell", shlex.join(args)], serial)
@@ -139,13 +138,18 @@ def find_contacts(name, serial):
     if any(marker in output.lower() for marker in ("exception", "permission denial", "error while", "error:")):
         raise RuntimeError("Android blocked contact lookup. Unlock the phone and use its Contacts app to find the recipient.")
     contacts, seen = [], set()
+    row_count = 0
     for line in output.splitlines():
         if not line.startswith("Row:"):
             continue
+        row_count += 1
         match = re.fullmatch(r"Row: \d+ contact_id=(\d+), data1=(.*?), display_name=(.*)", line)
         if not match:
             raise RuntimeError("Could not safely parse Android contact results; no call was placed.")
         contact_id, raw_number, display_name = match.groups()
+        # Filter before interpreting numbers: unrelated contacts must not affect lookup.
+        if name_key is not None and _contact_name_key(display_name) != name_key:
+            continue
         try:
             number = _phone_number(raw_number.replace("\u00a0", " ").replace(".", ""))
         except ValueError:
@@ -154,11 +158,23 @@ def find_contacts(name, serial):
         if key not in seen:
             seen.add(key)
             contacts.append({"name": display_name, "number": number, "contact_id": contact_id})
-    if not contacts and output.strip() and "No result found" not in output:
+    if not row_count and output.strip() and "No result found" not in output:
         raise RuntimeError("Unexpected contact lookup response; no call was placed.")
-    def normalized(value):
-        return " ".join(unicodedata.normalize("NFKC", value).casefold().split())
-    exact = [c for c in contacts if normalized(c["name"]) == normalized(name)]
+    return contacts
+
+
+def find_contacts(name, serial):
+    """Resolve names without case/spacing differences; never persist contacts."""
+    if not isinstance(name, str) or not name.strip() or len(name) > 120 or any(ord(c) < 32 for c in name):
+        raise ValueError("Provide a contact name of 1?120 characters.")
+    key = _contact_name_key(name)
+    uri = "content://com.android.contacts/data/phones"
+    filtered = uri + "/filter/" + quote(name.strip(), safe="")
+    filtered += "?search_display_name=1&search_phone_number=0"
+    contacts = _query_contacts(filtered, serial)
+    # Android's own filter may omit Papa Ji for papaji. Scan in memory for
+    # normalized exact matches before considering partial provider matches.
+    exact = _query_contacts(uri, serial, name_key=key)
     return exact or contacts
 
 

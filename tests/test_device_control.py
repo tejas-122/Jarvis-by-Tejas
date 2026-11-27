@@ -7,6 +7,27 @@ from actions import android_control as android
 
 
 class AndroidTests(unittest.TestCase):
+    def test_joined_name_matches_spaced_saved_name(self):
+        row = "Row: 0 contact_id=1, data1=2025550100, display_name=Papa Ji"
+        for name in ["papaji", "PAPA JI", "Papa  Ji"]:
+            with patch.object(android, "_run", side_effect=["No result found.", row]):
+                self.assertEqual(android.find_contacts(name, "one")[0]["name"], "Papa Ji")
+
+    def test_spacing_collisions_remain_ambiguous(self):
+        rows = "Row: 0 contact_id=1, data1=2025550100, display_name=Papa Ji\nRow: 1 contact_id=2, data1=2025550101, display_name=Papaji"
+        with patch.object(android, "_device", return_value="one"), patch.object(android, "_run", side_effect=["No result found.", rows]) as run:
+            answer = android.android_control({"action": "call", "contact_name": "papaji"})
+            self.assertIn("needs_selection", answer)
+            self.assertEqual(run.call_count, 2)
+
+    def test_normalized_exact_beats_partial_and_ignores_unrelated_number(self):
+        partial = "Row: 0 contact_id=3, data1=2025550102, display_name=Papaji Office"
+        rows = "Row: 0 contact_id=1, data1=2025550100, display_name=Papa\u00a0Ji\nRow: 1 contact_id=2, data1=*123#, display_name=Other"
+        with patch.object(android, "_run", side_effect=[partial, rows]):
+            matches = android.find_contacts("papaji", "one")
+            self.assertEqual(len(matches), 1)
+            self.assertEqual(matches[0]["contact_id"], "1")
+
     def test_contact_exact_match_priority_and_deduplication(self):
         output = "Row: 0 contact_id=1, data1=2025550100, display_name=Mom\nRow: 1 contact_id=1, data1=2025550100, display_name=Mom\nRow: 2 contact_id=2, data1=2025550101, display_name=Mom Office"
         with patch.object(android, "_run", return_value=output):
@@ -35,7 +56,7 @@ class AndroidTests(unittest.TestCase):
     def test_contact_search_escapes_name(self):
         with patch.object(android, "_run", return_value="No result found.") as run:
             self.assertEqual(android.find_contacts("O'Brien; $(reboot)", "one"), [])
-            command = shlex.split(run.call_args.args[0][1])
+            command = shlex.split(run.call_args_list[0].args[0][1])
             self.assertIn("O%27Brien%3B%20%24%28reboot%29", command[3])
 
     def setUp(self):

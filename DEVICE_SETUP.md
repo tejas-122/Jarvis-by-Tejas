@@ -49,3 +49,5 @@ This USB-bootstrapped method uses local-network ADB, not Android's TLS wireless-
 ## Calling a saved contact by name
 
 Say "Call Mom on my phone" or "Call Rahul". Friday queries matching Android contacts and calls when there is one unambiguous match. Exact saved names take priority. If a name matches several contacts or one contact has multiple numbers, Friday asks which one. It does not copy or save your address book. Android must allow contact-provider access; if blocked, Friday reports the restriction instead of guessing. Restart Friday after updating to load the new tool schema.
+
+Contact matching ignores capitalization and whitespace, including nonbreaking spaces: `papaji`, `Papa Ji`, and `PAPA JI` resolve alike. Friday compares normalized names on the phone contact list in memory because Android search may omit these matches. Only matches are returned, and the list is not saved. Multiple contacts or numbers with the same normalized name still require selection.
