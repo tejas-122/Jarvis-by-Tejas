@@ -1,4 +1,4 @@
-const CACHE_NAME = "jarvis-mobile-ai-v1";
+const CACHE_NAME = "friday-mobile-ai-v2";
 const APP_SHELL = [
   "./",
   "./index.html",

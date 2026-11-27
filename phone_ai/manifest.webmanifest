@@ -1,6 +1,6 @@
 {
-  "name": "JARVIS Mobile AI",
-  "short_name": "JARVIS",
+  "name": "FRIDAY Mobile AI",
+  "short_name": "FRIDAY",
   "description": "A standalone Gemini-powered AI assistant for your phone.",
   "start_url": "./index.html",
   "scope": "./",

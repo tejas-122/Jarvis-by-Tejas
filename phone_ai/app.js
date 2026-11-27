@@ -11,7 +11,7 @@ const STORAGE = {
 
 const state = {
   apiKey: localStorage.getItem(STORAGE.apiKey) || "",
-  name: localStorage.getItem(STORAGE.name) || "JARVIS Mobile",
+  name: (localStorage.getItem(STORAGE.name) || "FRIDAY Mobile").replace(/^(?:JARVIS|J\.A\.R\.V\.I\.S)( Mobile)?$/i, "FRIDAY$1"),
   model: localStorage.getItem(STORAGE.model) || "gemini-2.5-flash",
   theme: localStorage.getItem(STORAGE.theme) || "hud",
   speakReplies: loadBool(STORAGE.speak, true),
@@ -95,7 +95,7 @@ async function installApp() {
 
 function saveSetup() {
   state.apiKey = els.apiKeyInput.value.trim();
-  state.name = els.assistantNameInput.value.trim() || "JARVIS Mobile";
+  state.name = els.assistantNameInput.value.trim() || "FRIDAY Mobile";
   state.model = els.modelSelect.value;
   state.theme = els.themeSelect.value;
   if (!state.apiKey) {
@@ -109,7 +109,7 @@ function saveSetup() {
 
 function saveSettings() {
   state.apiKey = els.settingsApiKeyInput.value.trim();
-  state.name = els.settingsNameInput.value.trim() || "JARVIS Mobile";
+  state.name = els.settingsNameInput.value.trim() || "FRIDAY Mobile";
   state.model = els.settingsModelSelect.value;
   state.theme = els.settingsThemeSelect.value;
   state.speakReplies = els.speakRepliesToggle.checked;
@@ -401,7 +401,7 @@ function exportChat() {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = "jarvis-mobile-chat.json";
+  link.download = "friday-mobile-chat.json";
   link.click();
   URL.revokeObjectURL(url);
 }

@@ -92,7 +92,7 @@ class OfflineAssistant:
         if self._check_ollama():
             try:
                 offline_prompt = (
-                    "You are JARVIS, a helpful voice assistant currently running in "
+                    "You are FRIDAY, a helpful voice assistant currently running in "
                     "offline fallback mode (no internet). Be concise (2-3 sentences max). "
                     f"User said: {text}"
                 )

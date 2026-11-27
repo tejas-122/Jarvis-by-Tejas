@@ -1,4 +1,4 @@
-# JARVIS Mobile AI
+# FRIDAY Mobile AI
 
 A separate AI app for your phone.
 
