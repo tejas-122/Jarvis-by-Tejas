@@ -136,12 +136,19 @@
 <body>
   <div id="toast"></div>
   <header>
-    <div class="logo"><em>J</em>ARVIS</div>
+    <div class="logo"><em>F</em>RIDAY</div>
     <div class="pill" id="pill"><span class="dot"></span><span id="st">Connecting</span></div>
     <div class="enc-badge" id="enc">AES-256</div>
     <div class="spacer"></div>
     <div class="url">__IP__:__PORT__</div>
   </header>
+  <section style="padding:10px 16px;flex-shrink:0;max-height:42vh;overflow:auto" aria-label="Device controls">
+    <button class="btn" onclick="refreshScreen()">VIEW PC SCREEN</button>
+    <button class="btn" onclick="checkAndroid()">CHECK ANDROID</button>
+    <button class="btn" onclick="hideScreen()">HIDE SCREEN</button>
+    <p id="device-status" role="status" style="font-size:12px;margin:8px 0">Send a command below to control your PC or authorized Android phone.</p>
+    <img id="pc-screen" alt="Latest computer screenshot" hidden style="max-width:100%;max-height:28vh;object-fit:contain">
+  </section>
   <main id="feed"></main>
   <footer>
     <input id="inp" placeholder="Send a command to FRIDAY…" autocomplete="off">
@@ -254,6 +261,39 @@
     }
 
     // ── File helpers ──────────────────────────────────────────────────────────
+    let screenUrl = null;
+    function hideScreen() {
+      const image = document.getElementById('pc-screen');
+      image.hidden = true;
+      image.removeAttribute('src');
+      if (screenUrl) URL.revokeObjectURL(screenUrl);
+      screenUrl = null;
+    }
+    async function refreshScreen() {
+      const status = document.getElementById('device-status');
+      status.textContent = 'Capturing PC screen...';
+      try {
+        const response = await _authFetch('/api/screen', {cache:'no-store'});
+        if (!response.ok) throw new Error((await response.json()).error || 'Screen capture failed');
+        const blob = await response.blob();
+        hideScreen();
+        screenUrl = URL.createObjectURL(blob);
+        const image = document.getElementById('pc-screen');
+        image.src = screenUrl;
+        image.hidden = false;
+        status.textContent = 'Snapshot updated. Ask Friday a question or send a computer command below.';
+      } catch (error) { hideScreen(); status.textContent = error.message; }
+    }
+    async function checkAndroid() {
+      const status = document.getElementById('device-status');
+      try {
+        const response = await _authFetch('/api/android/devices', {cache:'no-store'});
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || 'Android connection failed');
+        status.textContent = result.devices.length ? result.devices.map(d => d.serial + ': ' + d.state).join('; ') : 'No Android phone connected. Enable USB debugging, connect USB, and approve this PC on your phone.';
+      } catch (error) { status.textContent = error.message; }
+    }
+
     function _fileIcon(name) {
       const ext = (name.split('.').pop() || '').toLowerCase();
       if (['jpg','jpeg','png','gif','webp','heic','heif','avif','bmp','svg'].includes(ext)) return '🖼️';

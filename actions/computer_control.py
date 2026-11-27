@@ -349,7 +349,9 @@ def _screen_find(description: str) -> tuple[int, int] | None:
 
         match = re.search(r"(\d+)\s*,\s*(\d+)", text)
         if match:
-            return int(match.group(1)), int(match.group(2))
+            x, y = int(match.group(1)), int(match.group(2))
+            if 0 <= x < w and 0 <= y < h:
+                return x, y
 
     except Exception as e:
         print(f"[ComputerControl] ⚠️ screen_find failed: {e}")

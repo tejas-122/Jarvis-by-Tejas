@@ -61,6 +61,8 @@ from actions.code_helper       import code_helper
 from actions.dev_agent         import dev_agent
 from actions.web_search        import web_search as web_search_action
 from actions.computer_control  import computer_control
+from actions.android_control import android_control
+from actions.screen_read import screen_read
 from actions.game_updater      import game_updater
 from actions.system_monitor    import SystemMonitor, get_system_status
 from actions.proactive         import ProactiveEngine
@@ -116,6 +118,86 @@ def _clean_transcript(text: str) -> str:
     return text.strip()
 
 TOOL_DECLARATIONS = [
+    {
+        "name": "screen_read",
+        "description": "Read visible text and answer a question about a fresh computer or Android phone screenshot. Use for screen questions, errors, reading, or locating controls. Phone requires authorized ADB.",
+        "parameters": {
+            "type": "OBJECT",
+            "properties": {
+                "question": {
+                    "type": "STRING",
+                    "description": "Question about the screen"
+                },
+                "target": {
+                    "type": "STRING",
+                    "description": "computer or phone (default computer)"
+                },
+                "monitor": {
+                    "type": "INTEGER",
+                    "description": "Computer monitor: 1 primary; 0 all displays"
+                },
+                "serial": {
+                    "type": "STRING",
+                    "description": "Optional Android device serial"
+                }
+            },
+            "required": [
+                "question"
+            ]
+        }
+    },
+    {
+        "name": "android_control",
+        "description": "Control an authorized Android phone. Read its screen before selecting coordinates and after actions to verify. Cannot bypass lock screens or protected apps.",
+        "parameters": {
+            "type": "OBJECT",
+            "properties": {
+                "action": {
+                    "type": "STRING",
+                    "description": "devices | read_screen | tap | swipe | type | press | open_app | list_apps"
+                },
+                "serial": {
+                    "type": "STRING",
+                    "description": "Optional device serial; required if multiple phones"
+                },
+                "text": {
+                    "type": "STRING",
+                    "description": "Screen question or ASCII text to type"
+                },
+                "x": {
+                    "type": "INTEGER",
+                    "description": "Start X in original phone screenshot pixels"
+                },
+                "y": {
+                    "type": "INTEGER",
+                    "description": "Start Y in original phone screenshot pixels"
+                },
+                "x2": {
+                    "type": "INTEGER",
+                    "description": "Swipe end X"
+                },
+                "y2": {
+                    "type": "INTEGER",
+                    "description": "Swipe end Y"
+                },
+                "duration_ms": {
+                    "type": "INTEGER",
+                    "description": "Swipe duration 100 to 3000 ms"
+                },
+                "key": {
+                    "type": "STRING",
+                    "description": "home | back | recent | enter | backspace | wake | volume_up | volume_down"
+                },
+                "package": {
+                    "type": "STRING",
+                    "description": "Android package name; use list_apps to discover"
+                }
+            },
+            "required": [
+                "action"
+            ]
+        }
+    },
     {
         "name": "open_app",
         "description": (
@@ -367,10 +449,14 @@ TOOL_DECLARATIONS = [
         "parameters": {
             "type": "OBJECT",
             "properties": {
-                "action":      {"type": "STRING", "description": "type | smart_type | click | double_click | right_click | hotkey | press | scroll | move | copy | paste | screenshot | wait | clear_field | focus_window | screen_find | screen_click | random_data | user_data"},
+                "action":      {"type": "STRING", "description": "type | smart_type | click | double_click | right_click | hotkey | press | scroll | move | drag | copy | paste | screenshot | wait | clear_field | focus_window | screen_find | screen_click | random_data | user_data"},
                 "text":        {"type": "STRING", "description": "Text to type or paste"},
                 "x":           {"type": "INTEGER", "description": "X coordinate"},
                 "y":           {"type": "INTEGER", "description": "Y coordinate"},
+                "x1": {"type": "INTEGER", "description": "Drag start X"},
+                "y1": {"type": "INTEGER", "description": "Drag start Y"},
+                "x2": {"type": "INTEGER", "description": "Drag end X"},
+                "y2": {"type": "INTEGER", "description": "Drag end Y"},
                 "keys":        {"type": "STRING", "description": "Key combination e.g. 'ctrl+c'"},
                 "key":         {"type": "STRING", "description": "Single key e.g. 'enter'"},
                 "direction":   {"type": "STRING", "description": "up | down | left | right"},
@@ -986,6 +1072,10 @@ class JarvisLive:
                 )
                 result = r or "Done."
 
+            elif name in {"screen_read", "android_control"}:
+                handler = screen_read if name == "screen_read" else android_control
+                result = await loop.run_in_executor(None, lambda: handler(args))
+
             elif name == "computer_control":
                 r = await loop.run_in_executor(None, lambda: computer_control(parameters=args, player=self.ui))
                 result = r or "Done."
@@ -1049,6 +1139,10 @@ class JarvisLive:
                 result = f"Unknown tool: {name}"
 
         except Exception as e:
+            if name == "screen_process":
+                self._vision_busy = False
+                self._pending_vision = None
+                self._vision_last_time = 0.0
             result = f"Tool '{name}' failed: {e}"
             traceback.print_exc()
             self.speak_error(name, e)

@@ -577,6 +577,28 @@ class DashboardServer:
             self._device_sessions.clear()
             return JSONResponse({"ok": True, "revoked": count})
 
+        @app.get("/api/screen")
+        async def screen_preview(req: Request):
+            if not _auth(req):
+                return JSONResponse({"error": "Unauthorized"}, status_code=401)
+            from fastapi.responses import Response
+            from actions.screen_read import capture_desktop
+            try:
+                data, mime = await asyncio.to_thread(capture_desktop)
+                return Response(data, media_type=mime, headers={"Cache-Control": "no-store"})
+            except Exception as exc:
+                return JSONResponse({"error": str(exc)}, status_code=503)
+
+        @app.get("/api/android/devices")
+        async def android_devices(req: Request):
+            if not _auth(req):
+                return JSONResponse({"error": "Unauthorized"}, status_code=401)
+            from actions.android_control import devices
+            try:
+                return JSONResponse({"devices": await asyncio.to_thread(devices)}, headers={"Cache-Control": "no-store"})
+            except Exception as exc:
+                return JSONResponse({"error": str(exc)}, status_code=503)
+
         @app.post("/api/command")
         async def command(req: Request):
             if not _auth(req):
