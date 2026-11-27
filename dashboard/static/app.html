@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>FRIDAY Dashboard</title>
+  <title>ULTRON Dashboard</title>
   <script src="/static/crypto.js"></script>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -136,7 +136,7 @@
 <body>
   <div id="toast"></div>
   <header>
-    <div class="logo"><em>F</em>RIDAY</div>
+    <div class="logo"><em>U</em>LTRON</div>
     <div class="pill" id="pill"><span class="dot"></span><span id="st">Connecting</span></div>
     <div class="enc-badge" id="enc">AES-256</div>
     <div class="spacer"></div>
@@ -151,7 +151,7 @@
   </section>
   <main id="feed"></main>
   <footer>
-    <input id="inp" placeholder="Send a command to FRIDAY…" autocomplete="off">
+    <input id="inp" placeholder="Send a command to ULTRON…" autocomplete="off">
     <label class="btn-attach" for="file-inp" title="Send file">📎</label>
     <input type="file" id="file-inp" multiple accept="*/*" style="display:none">
     <button id="mic-btn" onclick="doMic()" title="Voice command">🎤</button>
@@ -217,7 +217,7 @@
     const _wsUrl   = `${_wsProto}://${location.host}/ws?token=${encodeURIComponent(_authToken)}`;
     const ws       = new WebSocket(_wsUrl);
 
-    ws.onopen    = () => { sys('Remote session active.'); toast('Connected to FRIDAY'); };
+    ws.onopen    = () => { sys('Remote session active.'); toast('Connected to ULTRON'); };
     ws.onclose   = () => sys('Connection lost — refresh to reconnect.');
     ws.onerror   = () => sys('Connection error.');
     ws.onmessage = (e) => {
@@ -241,7 +241,7 @@
       const d = document.createElement('div');
       if (speaker === 'jarvis') {
         d.className = 'msg msg-j';
-        d.innerHTML = `<div class="lbl">Friday</div>${esc(text)}`;
+        d.innerHTML = `<div class="lbl">Ultron</div>${esc(text)}`;
       } else {
         d.className = 'msg msg-u';
         d.innerHTML = `<div class="lbl">You</div>${esc(text)}`;
@@ -281,7 +281,7 @@
         const image = document.getElementById('pc-screen');
         image.src = screenUrl;
         image.hidden = false;
-        status.textContent = 'Snapshot updated. Ask Friday a question or send a computer command below.';
+        status.textContent = 'Snapshot updated. Ask Ultron a question or send a computer command below.';
       } catch (error) { hideScreen(); status.textContent = error.message; }
     }
     async function checkAndroid() {

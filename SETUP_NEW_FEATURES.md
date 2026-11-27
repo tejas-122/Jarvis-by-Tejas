@@ -7,7 +7,7 @@ declared as a Gemini tool in `main.py`, and wired into the dispatcher.
 pip install -r requirements.txt --break-system-packages   # if needed for your setup
 ```
 
-Every feature degrades gracefully: if it isn't configured, FRIDAY will speak
+Every feature degrades gracefully: if it isn't configured, ULTRON will speak
 a clear "not configured" message instead of crashing.
 
 ---
@@ -104,7 +104,7 @@ work with zero extra setup. For free-form offline Q&A, install Ollama:
 
 Behavior: while `main.py` is reconnecting after a network error, typed
 commands (via the UI's text input) are routed to `OfflineAssistant` instead
-of being dropped, so FRIDAY stays minimally useful during an outage.
+of being dropped, so ULTRON stays minimally useful during an outage.
 
 ---
 
@@ -155,7 +155,7 @@ what's clickable.
 
 Try:
 - *"Open YouTube"*
-- *"Search for lofi hip hop"* → FRIDAY fills the search box + presses enter
+- *"Search for lofi hip hop"* → ULTRON fills the search box + presses enter
   (two calls: `fill` then `press_enter`)
 - *"Subscribe to this channel"*
 - *"Log into Gmail"* (after you've said *"save login for gmail, username
@@ -223,7 +223,7 @@ emergency stop, sameneeded):
 
 **Camera contention:** this and any webcam-based vision feature
 (`screen_processor.py`) can't both hold the camera at the same time on
-most systems. Stop hand tracking before asking FRIDAY to look through the
+most systems. Stop hand tracking before asking ULTRON to look through the
 webcam, and vice versa — worth checking `screen_processor.py` to see if
 you want automatic mutual exclusion between the two instead of relying on
 manual stop/start.

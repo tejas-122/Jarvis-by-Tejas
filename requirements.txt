@@ -13,7 +13,8 @@ opencv-python
 numpy
 mss
 psutil
-PyQt6
+PyQt6==6.11.0
+PyQt6-Qt6==6.11.1
 send2trash
 youtube-transcript-api
 python-pptx
@@ -36,3 +37,6 @@ spotipy                        # music_control.py
 # requests already listed above (used by smart_home.py, local_llm.py)
 
 mediapipe                      # hand_tracking.py
+
+PyQt6-WebEngine==6.11.0
+PyQt6-WebEngine-Qt6==6.11.1

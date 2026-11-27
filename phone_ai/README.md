@@ -1,4 +1,4 @@
-# FRIDAY Mobile AI
+# ULTRON Mobile AI
 
 A separate AI app for your phone.
 

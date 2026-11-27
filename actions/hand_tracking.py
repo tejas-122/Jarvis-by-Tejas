@@ -26,7 +26,7 @@ hand tracking — needs an internet connection just for that one download)
 CAMERA CONTENTION: this opens cv2.VideoCapture(0), the same device
 screen_processor.py's webcam vision likely uses. Only one can hold the
 camera at a time on most systems — stop hand tracking before asking
-FRIDAY to look through the webcam, and vice versa. This module always
+ULTRON to look through the webcam, and vice versa. This module always
 releases the camera on stop() so other features can reacquire it.
 """
 
@@ -210,7 +210,7 @@ class HandTracker:
         screen_w, screen_h = pyautogui.size()
         start_time = time.monotonic()
         self._log("HAND: Tracking started.")
-        preview_window = "FRIDAY Hand Tracking — palm moves cursor, fist clicks (Q to close preview)"
+        preview_window = "ULTRON Hand Tracking — palm moves cursor, fist clicks (Q to close preview)"
 
         try:
             with HandLandmarker.create_from_options(options) as landmarker:

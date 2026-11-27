@@ -1,4 +1,4 @@
-const CACHE_NAME = "friday-mobile-ai-v2";
+const CACHE_NAME = "ultron-mobile-ai-v3";
 const APP_SHELL = [
   "./",
   "./index.html",

@@ -10,3 +10,8 @@ config/certs/
 tools/platform-tools/
 uploads/
 config/android_wireless.json
+artifacts/
+ultron_ui/node_modules/
+ultron_ui/.next/
+ultron_ui/out/
+ultron_ui/tsconfig.tsbuildinfo

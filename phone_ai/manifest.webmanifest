@@ -1,6 +1,6 @@
 {
-  "name": "FRIDAY Mobile AI",
-  "short_name": "FRIDAY",
+  "name": "ULTRON Mobile AI",
+  "short_name": "ULTRON",
   "description": "A standalone Gemini-powered AI assistant for your phone.",
   "start_url": "./index.html",
   "scope": "./",
