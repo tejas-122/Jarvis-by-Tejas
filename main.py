@@ -154,7 +154,7 @@ TOOL_DECLARATIONS = [
             "properties": {
                 "action": {
                     "type": "STRING",
-                    "description": "devices | read_screen | tap | swipe | type | press | open_app | list_apps"
+                    "description": "devices | read_screen | tap | swipe | type | press | open_app | list_apps | dial | call | end_call | connect_wireless | disconnect_wireless"
                 },
                 "serial": {
                     "type": "STRING",
@@ -191,7 +191,8 @@ TOOL_DECLARATIONS = [
                 "package": {
                     "type": "STRING",
                     "description": "Android package name; use list_apps to discover"
-                }
+                },
+                "number": {"type": "STRING", "description": "Phone number for dial/call. Only call when the user explicitly requests this recipient; never infer a number."}
             },
             "required": [
                 "action"

@@ -35,3 +35,13 @@ For wireless control on Android 11 or later, follow Google's [wireless ADB instr
 If multiple devices are connected, include the serial in the command or set `FRIDAY_ANDROID_SERIAL` before starting Friday. Phone screen reading, tap, swipe, typing, Home/Back/Recents, app listing, and app launch are supported. ADB text input currently supports printable ASCII; use the phone keyboard for other scripts. Protected apps may block screenshots or injected input, and lock screens still require you to unlock the phone. Disable debugging or revoke this computer's authorization in Android settings when you want to disconnect it.
 
 Optional environment variables: `FRIDAY_VISION_MODEL` selects the Gemini image model, `FRIDAY_ADB` locates ADB, and `FRIDAY_ANDROID_SERIAL` chooses a device. No phone credentials are stored in this repository.
+
+## Phone calls
+
+Say "Call +91 followed by the number on my phone", "Open the dialer with this number", or "End the call on my phone". Friday needs an explicit recipient and never invents a contact number. Calls use the phone SIM and audio; this does not relay call audio to the PC. Android may require unlocking, selecting a SIM, or accepting a permission prompt. If direct calling is denied, ask Friday to open the dialer and tap Call yourself. Service codes and extensions are not accepted.
+
+## Wireless setup through Friday
+
+With an authorized phone attached by USB and both devices on the same trusted Wi-Fi, say "Connect my phone wirelessly". Friday discovers its Wi-Fi address, enables ADB TCP port 5555, verifies the phone identity, and saves the connection locally in ignored `config/android_wireless.json`. After success you can unplug USB. Future phone commands prefer this verified wireless connection and attempt reconnection if it is the only saved connection and no device is online.
+
+This USB-bootstrapped method uses local-network ADB, not Android's TLS wireless-pairing mode. Keep it on trusted Wi-Fi and do not forward port 5555. Say "Disconnect wireless phone control" to disable TCP ADB. Phone reboots or Wi-Fi address changes may require USB setup again. For Android's pairing-based alternative, use the official instructions linked above. Google's [ADB documentation](https://developer.android.com/tools/adb) describes USB-to-Wi-Fi setup, and [Android common intents](https://developer.android.com/guide/components/intents-common) documents dial and call behavior.

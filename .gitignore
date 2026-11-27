@@ -9,3 +9,4 @@ config/google_token.json
 config/certs/
 tools/platform-tools/
 uploads/
+config/android_wireless.json

@@ -7,6 +7,43 @@ from actions import android_control as android
 
 
 class AndroidTests(unittest.TestCase):
+    def setUp(self):
+        patcher = patch.object(android, "_wireless_config", return_value=None)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_call_and_dial_intents(self):
+        for action, intent in [("call", "CALL"), ("dial", "DIAL")]:
+            with patch.object(android, "_device", return_value="one"), patch.object(android, "_run", return_value="Status: ok") as run:
+                answer = android.android_control({"action": action, "number": "+1 (202) 555-0100"})
+                args = shlex.split(run.call_args.args[0][1])
+                self.assertIn("android.intent.action." + intent, args)
+                self.assertEqual(args[-1], "tel:+12025550100")
+                self.assertNotIn("answered successfully", answer)
+
+    def test_invalid_numbers_never_execute(self):
+        for number in ["123;reboot", "*123#", "tel:123", "abc", "12", "1" * 16, None]:
+            with patch.object(android, "_device", return_value="one"), patch.object(android, "_run") as run:
+                with self.assertRaises(ValueError):
+                    android.android_control({"action": "call", "number": number})
+                run.assert_not_called()
+
+    def test_call_permission_error_is_not_success(self):
+        with patch.object(android, "_device", return_value="one"), patch.object(android, "_run", return_value="SecurityException: Permission Denial"):
+            with self.assertRaises(RuntimeError):
+                android.android_control({"action": "call", "number": "2025550100"})
+
+    def test_wireless_identity_mismatch_rejected(self):
+        with patch.object(android, "_run", return_value="wrong-phone"):
+            with self.assertRaises(RuntimeError):
+                android._verify_phone("192.168.1.5:5555", "expected-phone")
+
+    def test_wireless_preferred_over_usb_duplicate(self):
+        rows = [{"serial": s, "state": "device"} for s in ("usb", "192.168.1.5:5555")]
+        with patch.dict(android.os.environ, {}, clear=True), patch.object(android, "devices", return_value=rows), patch.object(android, "_wireless_config", return_value={"endpoint": "192.168.1.5:5555", "identity": "phone"}), patch.object(android, "_verify_phone") as verify:
+            self.assertEqual(android._device(), "192.168.1.5:5555")
+            verify.assert_called_once_with("192.168.1.5:5555", "phone")
+
     def test_device_selection_requires_authorization(self):
         with patch.object(android, "devices", return_value=[{"serial": "one", "state": "unauthorized"}]):
             with self.assertRaises(RuntimeError):

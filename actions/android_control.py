@@ -1,13 +1,17 @@
 """Control an explicitly authorized Android device through Android platform-tools."""
 import io
+import ipaddress
+import json
 import os
 from pathlib import Path
 import re
 import shlex
 import shutil
 import subprocess
+import time
 
 BASE = Path(__file__).resolve().parent.parent
+WIRELESS_CONFIG = BASE / "config" / "android_wireless.json"
 KEYS = {"home": 3, "back": 4, "enter": 66, "backspace": 67,
         "recent": 187, "wake": 224, "volume_up": 24, "volume_down": 25}
 
@@ -47,6 +51,16 @@ def _device(serial=None):
     rows = devices()
     selected = serial or os.environ.get("FRIDAY_ANDROID_SERIAL")
     ready = [row["serial"] for row in rows if row["state"] == "device"]
+    if not selected:
+        saved = _wireless_config()
+        if saved:
+            endpoint = saved["endpoint"]
+            if endpoint not in ready and not ready:
+                _run(["connect", endpoint])
+                ready = [row["serial"] for row in devices() if row["state"] == "device"]
+            if endpoint in ready:
+                _verify_phone(endpoint, saved["identity"])
+                return endpoint
     if selected:
         if selected not in ready:
             raise RuntimeError("Selected phone is offline or unauthorized. Unlock it and approve USB debugging.")
@@ -54,6 +68,59 @@ def _device(serial=None):
     if len(ready) != 1:
         raise RuntimeError("Connect and authorize one Android phone, or specify serial when multiple devices are connected.")
     return ready[0]
+
+
+def _wireless_config():
+    try:
+        saved = json.loads(WIRELESS_CONFIG.read_text(encoding="utf-8"))
+        host, port = saved["endpoint"].split(":")
+        address = ipaddress.IPv4Address(host)
+        if not address.is_private or address.is_loopback or int(port) != 5555 or not saved["identity"]:
+            return None
+        return saved
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def _verify_phone(endpoint, identity):
+    actual = _run(["shell", "getprop ro.serialno"], endpoint).strip()
+    if not actual or actual != identity:
+        raise RuntimeError("Wireless device identity differs from the saved phone. Reconnect the intended phone by USB and set up wireless again.")
+
+
+def connect_wireless(serial=None):
+    """Enable USB-bootstrapped Wi-Fi ADB and remember only a verified endpoint."""
+    source = _device(serial)
+    identity = _run(["shell", "getprop ro.serialno"], source).strip()
+    if not identity:
+        raise RuntimeError("Cannot verify this phone's identity.")
+    routes = _run(["shell", "ip -4 route show dev wlan0"], source)
+    match = re.search(r"\bsrc\s+(\d+\.\d+\.\d+\.\d+)", routes)
+    if not match:
+        raise RuntimeError("Connect the phone to the same Wi-Fi as this PC, then retry.")
+    address = ipaddress.IPv4Address(match.group(1))
+    if not address.is_private or address.is_loopback:
+        raise ValueError("Use a private local Wi-Fi network for wireless control.")
+    endpoint = f"{address}:5555"
+    _run(["tcpip", "5555"], source)
+    for attempt in range(5):
+        time.sleep(1)
+        _run(["connect", endpoint])
+        if any(row["serial"] == endpoint and row["state"] == "device" for row in devices()):
+            _verify_phone(endpoint, identity)
+            WIRELESS_CONFIG.parent.mkdir(parents=True, exist_ok=True)
+            WIRELESS_CONFIG.write_text(json.dumps({"endpoint": endpoint, "identity": identity}), encoding="utf-8")
+            return "Phone connected over Wi-Fi. USB can be unplugged. Wireless control requires this local network; reconnect USB after a phone reboot or IP change."
+    raise RuntimeError("Wireless connection failed. Keep USB connected and check that both devices share Wi-Fi and port 5555 is reachable.")
+
+
+def _phone_number(value):
+    if not isinstance(value, str) or not re.fullmatch(r"\+?[0-9 ()-]+", value.strip()):
+        raise ValueError("Provide a phone number with digits and optional leading +; service codes and extensions are not supported.")
+    number = re.sub(r"[ ()-]", "", value.strip())
+    if not re.fullmatch(r"\+?[0-9]{3,15}", number):
+        raise ValueError("Phone numbers must contain 3 to 15 digits.")
+    return number
 
 
 def capture_android(serial=None):
@@ -76,11 +143,28 @@ def android_control(parameters, **kwargs):
     if action == "devices":
         import json
         return json.dumps(devices())
+    if action == "connect_wireless":
+        return connect_wireless(p.get("serial"))
     if action == "read_screen":
         from actions.screen_read import screen_read
         return screen_read({"target": "phone", "question": p.get("text", "Describe this screen."), "serial": p.get("serial")})
     serial = _device(p.get("serial"))
-    if action in {"tap", "swipe"}:
+    if action == "disconnect_wireless":
+        saved = _wireless_config()
+        if not saved:
+            return "No saved wireless connection."
+        _verify_phone(saved["endpoint"], saved["identity"])
+        _run(["usb"], saved["endpoint"])
+        _run(["disconnect", saved["endpoint"]])
+        WIRELESS_CONFIG.unlink(missing_ok=True)
+        return "Wireless ADB disabled. Connect USB to control the phone again."
+    if action in {"dial", "call"}:
+        number = _phone_number(p.get("number"))
+        intent = "android.intent.action.CALL" if action == "call" else "android.intent.action.DIAL"
+        args = ["am", "start", "-W", "-a", intent, "-d", "tel:" + number]
+    elif action == "end_call":
+        args = ["input", "keyevent", "6"]
+    elif action in {"tap", "swipe"}:
         from PIL import Image
         data, _ = capture_android(serial)
         with Image.open(io.BytesIO(data)) as image:
@@ -114,4 +198,10 @@ def android_control(parameters, **kwargs):
     output = _run(["shell", " ".join(shlex.quote(arg) for arg in args)], serial)
     if "error" in output.lower() or "exception" in output.lower() or "aborted" in output.lower():
         raise RuntimeError(output)
+    if action == "call":
+        return "Call request sent to Android. Check the phone for SIM selection or permission prompts; this does not confirm the recipient answered. Audio stays on the phone."
+    if action == "dial":
+        return "Number opened in the phone dialer. The call has not been placed."
+    if action == "end_call":
+        return "End-call key sent to the phone."
     return output or f"Android {action} completed. Read the phone screen to verify the result."
