@@ -315,6 +315,9 @@ class HudCanvas(QWidget):
             self._face_px = None
 
     def _step(self):
+        if not self.speaking or self.muted:
+            self.update()
+            return
         self._tick += 1
         now = time.time()
         if now - self._last_t > (0.12 if self.speaking else 0.5):

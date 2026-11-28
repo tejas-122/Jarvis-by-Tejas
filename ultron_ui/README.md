@@ -1,3 +1,5 @@
+> **Desktop integration update:** The embedded Ultron orb is now a non-interactive voice display. Drag, zoom, keyboard shortcuts, and hand gestures are disabled. It animates during speech and settles when idle or muted. The original upstream description below is retained for attribution and reference; see INTEGRATION.md for current behavior.
+
 # ULTRON Orb UI
 
 An Iron Man–inspired holographic orb built with **Next.js**, **Three.js**, and **MediaPipe** hand tracking — control it with your bare hands through your webcam.

@@ -2,7 +2,7 @@
 
 The desktop assistant now embeds the Three.js orb from [Sagar Tamang's Ultron UI](https://github.com/SAGAR-TAMANG/ultron-by-sagar-builds), under its MIT license. See [UI integration notes](ultron_ui/INTEGRATION.md).
 
-Run `python setup.py` to install dependencies and build the UI (Node.js/npm required), then `python main.py`. Press **F10** for core view and **F11** for fullscreen. Drag to rotate the orb; scroll to zoom. Optional hand gestures require webcam permission. Existing screen reading, Android calling, wireless connectivity, and PC controls remain available. The assistant is now named **Ultron**; existing saved settings remain compatible.
+Run `python setup.py` to install dependencies and build the UI (Node.js/npm required), then `python main.py`. Press **F10** for core view and **F11** for fullscreen. The orb is a non-interactive voice visualization: it stays still when idle and rotates/pulses while Ultron speaks. Existing screen reading, Android calling, wireless connectivity, and PC controls remain available. The assistant is now named **Ultron**; existing saved settings remain compatible.
 
 # ⚙️ TEJAS(48)
 ### The Ultimate Cross-Platform Personal AI Assistant — By FatihMakes

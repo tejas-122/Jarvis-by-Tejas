@@ -1,25 +1,14 @@
 import * as THREE from "three";
-import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 
 export interface OrbSceneApi {
-  /** Rotate the camera around the orb by the given angles (radians). */
-  rotateBy(deltaTheta: number, deltaPhi: number): void;
-  /** Multiply the camera distance by `factor` (<1 zooms in, >1 zooms out). */
-  zoomBy(factor: number): void;
-  zoomIn(): void;
-  zoomOut(): void;
-  resetView(): void;
   dispose(): void;
   setSpeaking(active: boolean): void;
 }
-
-const HOME_POSITION = new THREE.Vector3(0, 0.5, 5.5);
-const MIN_DISTANCE = 0.6;
-const MAX_DISTANCE = 40;
+const HOME_POSITION = new THREE.Vector3(0, 0.5, 6.2);
 
 export function createOrbScene(container: HTMLElement): OrbSceneApi {
   let speaking = false;
@@ -30,6 +19,7 @@ export function createOrbScene(container: HTMLElement): OrbSceneApi {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(55, width / height, 0.1, 500);
   camera.position.copy(HOME_POSITION);
+  camera.lookAt(0, 0, 0);
 
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setSize(width, height);
@@ -87,15 +77,6 @@ export function createOrbScene(container: HTMLElement): OrbSceneApi {
   const chromaticPass = new ShaderPass(chromaticShader);
   composer.addPass(chromaticPass);
 
-  // Controls
-  const controls = new OrbitControls(camera, renderer.domElement);
-  controls.enableDamping = true;
-  controls.dampingFactor = 0.04;
-  controls.minDistance = MIN_DISTANCE;
-  controls.maxDistance = MAX_DISTANCE;
-  controls.zoomSpeed = 1.4;
-  controls.enablePan = false;
-
   // ——— COLORS ———
   const C_BRIGHT = 0xffaa30;
   const C_MID = 0xdd7700;
@@ -108,6 +89,7 @@ export function createOrbScene(container: HTMLElement): OrbSceneApi {
   // lives under this group.
   const orbGroup = new THREE.Group();
   scene.add(orbGroup);
+  orbGroup.rotation.set(.12, .28, .22);
 
   // ——— MATERIAL HELPERS ———
   function lineMat(color: number, opacity = 1) {
@@ -175,15 +157,15 @@ export function createOrbScene(container: HTMLElement): OrbSceneApi {
   }
 
   // 4 bright cross meridians (the "plus" shape) — wide bands
-  const CROSS_LINES = 18;
-  const CROSS_SPREAD = 0.25; // radians total width
+  const CROSS_LINES = 3;
+  const CROSS_SPREAD = 0.035; // radians total width
   for (let i = 0; i < 4; i++) {
     const lon = (i / 4) * Math.PI * 2;
     for (let j = 0; j < CROSS_LINES; j++) {
       const t = (j / (CROSS_LINES - 1)) * 2 - 1; // -1 to 1
       const offset = (t * CROSS_SPREAD) / 2;
       const falloff = 1 - Math.abs(t) * 0.7; // brighter at center, dimmer at edges
-      const opacity = 0.85 * falloff;
+      const opacity = 0.3 * falloff;
       const color = Math.abs(t) < 0.3 ? C_BRIGHT : C_MID;
       outerShell.add(
         new THREE.Line(meridian(R1, lon + offset, 200), lineMat(color, opacity)),
@@ -656,46 +638,10 @@ export function createOrbScene(container: HTMLElement): OrbSceneApi {
   // ═══════════════════════════════════════════════
   // GESTURE / PROGRAMMATIC CAMERA CONTROL
   // ═══════════════════════════════════════════════
-  const sphericalScratch = new THREE.Spherical();
-  const offsetScratch = new THREE.Vector3();
-
-  function rotateBy(deltaTheta: number, deltaPhi: number) {
-    offsetScratch.copy(camera.position).sub(controls.target);
-    sphericalScratch.setFromVector3(offsetScratch);
-    sphericalScratch.theta -= deltaTheta;
-    sphericalScratch.phi = THREE.MathUtils.clamp(
-      sphericalScratch.phi - deltaPhi,
-      0.05,
-      Math.PI - 0.05,
-    );
-    sphericalScratch.makeSafe();
-    offsetScratch.setFromSpherical(sphericalScratch);
-    camera.position.copy(controls.target).add(offsetScratch);
-    camera.lookAt(controls.target);
-  }
-
-  function zoomBy(factor: number) {
-    offsetScratch.copy(camera.position).sub(controls.target);
-    const dist = THREE.MathUtils.clamp(
-      offsetScratch.length() * factor,
-      MIN_DISTANCE,
-      MAX_DISTANCE,
-    );
-    offsetScratch.setLength(dist);
-    camera.position.copy(controls.target).add(offsetScratch);
-  }
-
-  function resetView() {
-    camera.position.copy(HOME_POSITION);
-    controls.target.set(0, 0, 0);
-    camera.lookAt(controls.target);
-    controls.update();
-  }
-
-  // ═══════════════════════════════════════════════
-  // ANIMATION
-  // ═══════════════════════════════════════════════
   const clock = new THREE.Clock();
+  let activity = 0;
+  let motionTime = 7;
+  let needsRender = true;
   let flickerTimer = 0;
   let rafId = 0;
   let disposed = false;
@@ -703,36 +649,45 @@ export function createOrbScene(container: HTMLElement): OrbSceneApi {
   function animate() {
     if (disposed) return;
     rafId = requestAnimationFrame(animate);
-    const t = clock.getElapsedTime();
-    renderer.toneMappingExposure = speaking ? 1.02 + Math.sin(t * 11) * .08 : .8;
+    const dt = Math.min(clock.getDelta(), .25);
+    if (!speaking && activity === 0 && !needsRender) return;
+    activity += ((speaking ? 1 : 0) - activity) * (1 - Math.exp(-dt * 8));
+    if (!speaking && activity < .002) activity = 0;
+    const step = dt * 60 * activity;
+    motionTime += dt * activity;
+    const t = motionTime;
+    renderer.toneMappingExposure = .58 + activity * (.08 + .025 * Math.sin(t * 7));
+    // Expose visual state for the embedding layer and render checks, not user controls.
+    container.dataset.motion = activity.toFixed(3);
+    container.dataset.phase = motionTime.toFixed(4);
 
     // Outer shell rotation
-    outerShell.rotation.y += 0.0015;
+    outerShell.rotation.y += 0.0015 * step;
     outerShell.rotation.x = Math.sin(t * 0.08) * 0.05;
 
     // Panel group follows shell but with slight offset
-    panelGroup.rotation.y += 0.0018;
+    panelGroup.rotation.y += 0.0018 * step;
     panelGroup.rotation.x = Math.sin(t * 0.08 + 0.5) * 0.04;
 
     // Secondary shell counter-rotates slowly
-    shell2.rotation.y -= 0.001;
+    shell2.rotation.y -= 0.001 * step;
     shell2.rotation.z = Math.sin(t * 0.12) * 0.03;
 
     // Inner core — opposite, faster
-    innerCore.rotation.y -= 0.005;
-    innerCore.rotation.z += 0.002;
+    innerCore.rotation.y -= 0.005 * step;
+    innerCore.rotation.z += 0.002 * step;
     innerCore.rotation.x = Math.cos(t * 0.1) * 0.08;
 
     // Innermost wireframe
-    icoWire.rotation.x += 0.008;
-    icoWire.rotation.y += 0.012;
+    icoWire.rotation.x += 0.008 * step;
+    icoWire.rotation.y += 0.012 * step;
 
     // Core pulse — dramatic surges but mostly transparent
     const wave1 = Math.sin(t * 1.2);
     const wave3 = Math.pow(Math.max(0, Math.sin(t * 0.4)), 5); // rare big surge
     const wave4 = Math.pow(Math.max(0, Math.sin(t * 0.7 + 2)), 8); // mega surge
     const fadeOut = Math.pow(Math.max(0, Math.sin(t * 0.25)), 3); // periodic full transparency
-    const surge = wave3 * 1.5 + wave4 * 2.0;
+    const surge = activity * (.14 + wave3 * .18 + wave4 * .12);
     const coreScale = 1 + surge + Math.sin(t * 5) * 0.05;
     coreSphere.scale.setScalar(coreScale);
     // Opacity: mostly very low (0-0.15), sometimes fully transparent, brief bright on surge
@@ -756,8 +711,8 @@ export function createOrbScene(container: HTMLElement): OrbSceneApi {
         u.orbitR * Math.sin(u.tiltX) * Math.sin(a * 0.8) + Math.sin(a * 0.3 + u.tiltZ) * 0.2,
         u.orbitR * Math.sin(a) * Math.cos(u.tiltZ),
       );
-      d.rotation.x += 0.015;
-      d.rotation.z += 0.01;
+      d.rotation.x += 0.015 * step;
+      d.rotation.z += 0.01 * step;
     });
 
     // Text drift
@@ -769,7 +724,7 @@ export function createOrbScene(container: HTMLElement): OrbSceneApi {
     for (const [group, mult] of driftGroups) {
       group.children.forEach((sp) => {
         const u = sp.userData as SpriteDrift;
-        u.theta += u.speed * mult;
+        u.theta += u.speed * mult * step;
         sp.position.set(
           u.r * Math.sin(u.phi) * Math.cos(u.theta),
           u.r * Math.cos(u.phi),
@@ -792,10 +747,10 @@ export function createOrbScene(container: HTMLElement): OrbSceneApi {
     (scanRing2.material as THREE.MeshBasicMaterial).opacity = 0.15 * scanS2;
 
     // Dust rotation
-    dustPoints.rotation.y += 0.0002;
+    dustPoints.rotation.y += 0.0002 * step;
 
     // Random flicker on some panels
-    flickerTimer += 0.016;
+    flickerTimer += dt * activity;
     if (flickerTimer > 0.1) {
       flickerTimer = 0;
       panelGroup.children.forEach((p) => {
@@ -806,19 +761,20 @@ export function createOrbScene(container: HTMLElement): OrbSceneApi {
     }
 
     // Bloom pulse
-    bloom.strength = 1.6 + Math.sin(t * 0.8) * 0.3;
+    bloom.strength = .65 + activity * (.15 + Math.sin(t * .8) * .08);
 
     // Update chromatic aberration time
     chromaticPass.uniforms.uTime.value = t;
 
-    controls.update();
     composer.render();
+    needsRender = false;
   }
 
   animate();
 
   // ——— RESIZE ———
   function onResize() {
+    needsRender = true;
     const w = container.clientWidth;
     const h = container.clientHeight;
     camera.aspect = w / h;
@@ -833,7 +789,6 @@ export function createOrbScene(container: HTMLElement): OrbSceneApi {
     disposed = true;
     cancelAnimationFrame(rafId);
     window.removeEventListener("resize", onResize);
-    controls.dispose();
     scene.traverse((obj) => {
       const mesh = obj as THREE.Mesh;
       if (mesh.geometry) mesh.geometry.dispose();
@@ -851,12 +806,7 @@ export function createOrbScene(container: HTMLElement): OrbSceneApi {
   }
 
   return {
-    setSpeaking: (active: boolean) => { speaking = active; },
-    rotateBy,
-    zoomBy,
-    zoomIn: () => zoomBy(0.65),
-    zoomOut: () => zoomBy(1.55),
-    resetView,
+    setSpeaking: (active: boolean) => { if (speaking !== active) needsRender = true; speaking = active; },
     dispose,
   };
 }

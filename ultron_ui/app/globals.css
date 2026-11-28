@@ -18,11 +18,11 @@ body {
 .orb-root {
   position: fixed;
   inset: 0;
-  cursor: grab;
+  cursor: default;
 }
 
 .orb-root:active {
-  cursor: grabbing;
+  cursor: default;
 }
 
 .orb-root canvas {
@@ -235,3 +235,6 @@ body {
 }
 
 @media (max-width: 760px) { .hud-title { font-size: 22px; letter-spacing: 5px; } .hud-hint { font-size: 9px; max-width: 48%; } .hud-controls { right: 14px; bottom: 16px; } }
+
+.orb-root { pointer-events: none; }
+.assistant-status { position: fixed; bottom: 32px; left: 0; right: 0; text-align: center; color: #d7a654; font: 11px "Courier New", monospace; letter-spacing: 4px; z-index: 20; pointer-events: none; }
